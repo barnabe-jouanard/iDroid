@@ -393,6 +393,11 @@ Sys do_open(int64_t dirfd, uint64_t p, int dflags, int mode) {
     if ((lflags & O_ACCMODE) != O_RDWR || !folder_provider()) return Sys::fail(d::EACCES_);
     return open_bridge(lflags, "folder.sock", 0);
   }
+  if (!strcmp(host_path, "/dev/idroid-telephony")) {
+    bool allowed = identity::phone() && !strcmp(g_exe_path, "/usr/libexec/idroid-telephonyd");
+    if (!allowed || (lflags & O_ACCMODE) != O_RDWR) return Sys::fail(d::EACCES_);
+    return open_bridge(lflags | O_CLOEXEC, "telephony.sock", 0);
+  }
   if (!strcmp(host_path, "/dev/idroid-camera-stream")) return open_camera(lflags, 5);
   if (!strcmp(host_path, "/dev/idroid-camera-front-stream")) return open_camera(lflags, 7);
   if (!strcmp(host_path, "/dev/idroid-camera-ultrawide-stream")) return open_camera(lflags, 6);

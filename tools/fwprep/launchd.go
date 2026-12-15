@@ -15,7 +15,7 @@ import (
 // Bump whenever launchdDisabledLabels, launchdDisabledAppExtensions, or
 // launchdCoreKeepLabels changes so existing roots automatically re-prune from
 // launchd.plist.orig on the next `fwprep data`.
-const launchdPruneVersion = "p1-2-v20\n"
+const launchdPruneVersion = "p1-2-v21\n"
 
 // Daemons disabled in /private/var/db/com.apple.xpc.launchd/disabled.plist and removed
 // from /System/Library/xpc/launchd.plist. Covers hardware drivers absent on Android,
@@ -407,6 +407,7 @@ var launchdCoreKeepLabels = map[string]bool{
 	"com.apple.seld":                           true,
 	"com.apple.aonsensed":                      true,
 	"dev.idroid.installd":                      true,
+	"dev.idroid.telephonyd":                    true,
 }
 
 func validBinaryPlist(path string) bool {
@@ -582,6 +583,7 @@ func pruneLaunchdDocFor(doc map[string]any, watch bool) {
 const installerJobKey = "/System/Library/LaunchDaemons/dev.idroid.installd.plist"
 const dnsJobKey = "/System/Library/LaunchDaemons/dev.idroid.dns.plist"
 const locationJobKey = "/System/Library/LaunchDaemons/dev.idroid.location.plist"
+const telephonyJobKey = "/System/Library/LaunchDaemons/dev.idroid.telephonyd.plist"
 const mdnsJobKey = "/System/Library/LaunchDaemons/com.apple.mDNSResponder.plist"
 
 func installerJob() map[string]any {
@@ -603,6 +605,21 @@ func locationJob() map[string]any {
 		"RunAtLoad":        true,
 		"KeepAlive":        map[string]any{"SuccessfulExit": false},
 		"ProcessType":      "Background",
+	}
+}
+
+func telephonyJob() map[string]any {
+	return map[string]any{
+		"Label":            "dev.idroid.telephonyd",
+		"ProgramArguments": []any{"/usr/libexec/idroid-telephonyd"},
+		"UserName":         "mobile",
+		"RunAtLoad":        true,
+		"KeepAlive":        map[string]any{"SuccessfulExit": false},
+		"ProcessType":      "Interactive",
+		"MachServices": map[string]any{
+			"com.apple.commcenter.coretelephony.xpc": true,
+			"com.apple.commcenter.xpc":               true,
+		},
 	}
 }
 
@@ -683,6 +700,18 @@ func ownJobs(root string, lds map[string]any) bool {
 		lds[locationJobKey] = job
 	} else if os.IsNotExist(err) && lds[locationJobKey] != nil {
 		delete(lds, locationJobKey)
+		changed = true
+	}
+	// The cellular status daemon (guest/telephony): serves CoreTelephony and CommCenter
+	// status XPC for SpringBoard's Status Bar and Control Center instead of Apple's
+	// baseband CommCenter.
+	_, err = os.Stat(filepath.Join(root, "usr/libexec/idroid-telephonyd"))
+	if err == nil {
+		job := telephonyJob()
+		changed = changed || !reflect.DeepEqual(lds[telephonyJobKey], job)
+		lds[telephonyJobKey] = job
+	} else if os.IsNotExist(err) && lds[telephonyJobKey] != nil {
+		delete(lds, telephonyJobKey)
 		changed = true
 	}
 	return changed
