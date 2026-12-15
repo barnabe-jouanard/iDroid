@@ -15,7 +15,7 @@ import (
 // Bump whenever launchdDisabledLabels, launchdDisabledAppExtensions, or
 // launchdCoreKeepLabels changes so existing roots automatically re-prune from
 // launchd.plist.orig on the next `fwprep data`.
-const launchdPruneVersion = "p1-2-v21\n"
+const launchdPruneVersion = "p1-2-v22\n"
 
 // Daemons disabled in /private/var/db/com.apple.xpc.launchd/disabled.plist and removed
 // from /System/Library/xpc/launchd.plist. Covers hardware drivers absent on Android,
@@ -146,9 +146,10 @@ var launchdDisabledLabels = []string{
 	"com.apple.milod",
 
 	// Cellular / Telephony / FaceTime / iMessage / Voicemail.
+	// callservicesd is kept enabled for iDroid's native CallKit / Android Telecom bridge
+	// (served by dev.idroid.telephonyd instead of Apple's baseband CommCenter).
 	"com.apple.CommCenter",
 	"com.apple.CommCenterMobileHelper",
-	"com.apple.telephonyutilities.callservicesd",
 	"com.apple.callverificationd",
 	"com.apple.voicemail.vmd",
 	"com.apple.imagent",
@@ -338,6 +339,7 @@ var launchdReenabledLabels = append([]string{
 	"com.apple.financed",
 	"com.apple.ScreenTimeAgent",
 	"com.apple.dmd",
+	"com.apple.telephonyutilities.callservicesd",
 }, accountServiceLabels...)
 
 // Poster (wallpaper) AppExtensions removed from launchd.plist's AppExtensions table. None:
@@ -360,7 +362,8 @@ var launchdDisabledAppExtensions = []string{}
 //	LauncherControlExtension, three rounds of four, and the Home Screen never gets an entry
 //	(issue #342, a Xiaomi 15 and a Galaxy S23 Ultra with the same twelve traps).
 var launchdEagerLabels = map[string]bool{
-	"com.apple.chronod": true,
+	"com.apple.chronod":                          true,
+	"com.apple.telephonyutilities.callservicesd": true,
 }
 
 // Core system daemons whose launchd.plist definitions stay completely untouched (eager
@@ -619,6 +622,7 @@ func telephonyJob() map[string]any {
 		"MachServices": map[string]any{
 			"com.apple.commcenter.coretelephony.xpc": true,
 			"com.apple.commcenter.xpc":               true,
+			"dev.idroid.telephony.audio":             true,
 		},
 	}
 }
