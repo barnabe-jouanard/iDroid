@@ -1,16 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Entitlements for idroid-telephonyd (cellular status bar and CoreTelephony XPC):
+<!-- Entitlements for idroid-telephonyd (cellular status + native CallKit bridge):
+     - application-identifier = com.apple.coretelephony so callservicesd recognizes our
+       CXProvider as the native cellular telephony call source.
+     - CallKit private provider/controller APIs + TelephonyUtilities access for callservicesd.
      - SystemStatus telephony domain observer + publisher for SpringBoard status bar updates.
      - CoreTelephony / CommCenter Mach service hosting.
      ikernel reads entitlements from the ad-hoc Mach-O signature. -->
 <plist version="1.0">
 <dict>
+  <key>application-identifier</key>
+  <string>com.apple.coretelephony</string>
   <key>platform-application</key>
   <true/>
   <key>com.apple.private.security.no-sandbox</key>
   <true/>
+  <key>com.apple.callkit</key>
+  <array>
+    <string>private-provider-api</string>
+    <string>private-controller-api</string>
+  </array>
+  <key>com.apple.telephonyutilities.callservicesd</key>
+  <array>
+    <string>access-calls</string>
+    <string>access-call-capabilities</string>
+    <string>access-call-providers</string>
+    <string>modify-calls</string>
+  </array>
   <key>com.apple.systemstatus.domains</key>
   <array>
     <string>telephony</string>
@@ -27,6 +44,8 @@
     <string>data-usage</string>
     <string>public-cellular-plan</string>
   </array>
+  <key>com.apple.coretelephony.Calls.allow</key>
+  <true/>
   <key>com.apple.coretelephony.Identity.get</key>
   <true/>
 </dict>

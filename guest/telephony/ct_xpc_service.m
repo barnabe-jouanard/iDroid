@@ -15,6 +15,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "ct_callkit.h"
 #include "protocol.h"
 
 // Runtime helper in libclosure/libSystem returning the ObjC type encoding of any block
@@ -448,6 +449,21 @@ static id build_phone_number_info_locked(void) {
   return info;
 }
 
+static id build_call_capabilities_locked(void) {
+  Class cls = NSClassFromString(@"CTCallCapabilities");
+  if (!cls) return nil;
+  id caps = [cls new];
+  BOOL ready = gState.sim.voice_ready && gState.in_service;
+  safe_set_bool(caps, @"setIsCSCallingAvailable:", ready);
+  safe_set_bool(caps, @"setIsCsCallingAvailable:", ready);
+  safe_set_bool(caps, @"setIsVoLTECallingAvailable:", ready);
+  safe_set_bool(caps, @"setIsWifiCallingAvailable:", NO);
+  safe_set_bool(caps, @"setIsCarrierSupportsEmergencyCallOnWifiNoLimit:", NO);
+  safe_set_bool(caps, @"setIsEmergencyCallingOnWifiAllowed:", NO);
+  safe_set_bool(caps, @"setIsEmergencyCallingOnWifiAvailable:", NO);
+  return caps;
+}
+
 // ---------------------------------------------------------------------------
 // SystemStatus STTelephonyStatusDomainPublisher direct push + overwrite guard
 // ---------------------------------------------------------------------------
@@ -704,6 +720,12 @@ static void send_status_to_proxy_locked(id p, BOOL simChanged, BOOL sigChanged, 
     SEL s5 = NSSelectorFromString(@"displayStatusChanged:status:");
     if (regDisp && [p respondsToSelector:s5]) {
       ((void (*)(id, SEL, id, id))objc_msgSend)(p, s5, ctx, regDisp);
+    }
+
+    id callCaps = build_call_capabilities_locked();
+    SEL s6 = NSSelectorFromString(@"callCapabilitiesChanged:capabilities:");
+    if (callCaps && [p respondsToSelector:s6]) {
+      ((void (*)(id, SEL, id, id))objc_msgSend)(p, s6, ctx, callCaps);
     }
   }
 
@@ -1156,6 +1178,26 @@ static id default_carrier_bundle_value(NSString *key) {
   [self getPhoneNumber:context completion:completion];
 }
 
+- (void)getCallCapabilities:(id)context completion:(void (^)(id, NSError *))completion {
+  (void)context;
+  dispatch_async(gStateQueue, ^{
+    id caps = build_call_capabilities_locked();
+    if (completion) completion(caps, nil);
+  });
+}
+
+- (void)context:(id)context getSystemCapabilities:(void (^)(NSDictionary *, NSError *))completion {
+  (void)context;
+  dispatch_async(gStateQueue, ^{
+    BOOL voice = gState.sim.voice_ready && gState.in_service;
+    NSDictionary *caps = @{
+      @"kCTCapabilityCanSet": @YES,
+      @"kCTCapabilityPhoneServices": @(voice),
+    };
+    if (completion) completion(caps, nil);
+  });
+}
+
 - (void)copyCarrierBundleValue:(id)context
                            key:(NSString *)key
                     bundleType:(id)bundleType
@@ -1435,7 +1477,11 @@ void idroid_ct_xpc_handle_frame(uint16_t type, uint16_t flags, const uint8_t *pa
     if (type == IDTL_MSG_SIM_STATE) {
       gState.sim.present = [json[@"present"] boolValue];
       gState.sim.ready = [json[@"ready"] boolValue];
+      gState.sim.voice_ready = [json[@"voiceReady"] boolValue];
       gState.sim.data_ready = [json[@"dataReady"] boolValue];
+      if (gState.sim.voice_ready && !gState.airplane_mode) {
+        gState.in_service = true;
+      }
       gState.sim.slot = [json[@"slot"] intValue] ?: 1;
       copy_json_str(json, @"carrierName", gState.sim.carrier_name, sizeof(gState.sim.carrier_name));
       copy_json_str(json, @"operatorName", gState.sim.operator_name, sizeof(gState.sim.operator_name));
@@ -1469,5 +1515,10 @@ void idroid_ct_xpc_handle_frame(uint16_t type, uint16_t flags, const uint8_t *pa
 
     push_system_status_locked(NO);
     broadcast_status_locked(simChg, sigChg, dataChg);
+    if (simChg || sigChg) {
+      bool voiceReady = !gState.airplane_mode &&
+                        (gState.sim.voice_ready || gState.sim.ready || gState.sim.present);
+      idroid_callkit_notify_sim_state(voiceReady);
+    }
   });
 }

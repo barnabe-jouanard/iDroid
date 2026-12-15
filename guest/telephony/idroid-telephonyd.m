@@ -8,6 +8,8 @@
 //      Status Bar (signal bars, 5G/LTE indicator, carrier name).
 //   2. com.apple.commcenter.xpc (ct_status_xpc.m): Raw XPC status handler answering
 //      CTServerConnection registration, SIM, and cellular-data queries for Control Center.
+//   3. CallKit com.apple.coretelephony CXProvider (ct_callkit.m): native Phone / InCallService
+//      bridging via unmodified callservicesd.
 #import <Foundation/Foundation.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -84,6 +86,9 @@ static void dispatch_host_frame(uint16_t type, uint16_t flags, const uint8_t *pa
     case IDTL_DOMAIN_STATUS:
       idroid_ct_xpc_handle_frame(type, flags, payload, length);
       break;
+    case IDTL_DOMAIN_CALL:
+      idroid_callkit_handle_frame(type, flags, payload, length);
+      break;
     default:
       NSLog(@"idroid-telephonyd: ignoring unknown frame type=0x%04x len=%u", type, length);
       break;
@@ -117,7 +122,7 @@ static void *host_bridge_thread(void *arg) {
       // Announce capabilities and request full host snapshot on every (re)connect.
       idroid_telephony_send_json(
           IDTL_MSG_HELLO,
-          "{\"version\":1,\"capabilities\":[\"status\"]}");
+          "{\"version\":1,\"capabilities\":[\"status\",\"calls\"]}");
       idroid_telephony_send_json(IDTL_MSG_REQUEST_SNAPSHOT, "{}");
 
       for (;;) {
@@ -148,6 +153,10 @@ static void *host_bridge_thread(void *arg) {
       if (gHostFd == fd) gHostFd = -1;
       pthread_mutex_unlock(&gSendLock);
       close(fd);
+
+      @autoreleasepool {
+        idroid_callkit_on_disconnect();
+      }
       sleep(1);
     }
   }
@@ -160,7 +169,7 @@ int main(int argc, char **argv) {
   signal(SIGPIPE, SIG_IGN);
 
   @autoreleasepool {
-    NSLog(@"idroid-telephonyd: starting CoreTelephony cellular status daemon");
+    NSLog(@"idroid-telephonyd: starting CoreTelephony status / CallKit daemon");
 
     // 1. Start com.apple.commcenter.coretelephony.xpc NSXPC service (+ SystemStatus publisher).
     idroid_ct_xpc_init();
@@ -168,7 +177,10 @@ int main(int argc, char **argv) {
     // 2. Start com.apple.commcenter.xpc raw XPC status listener for Control Center.
     idroid_ct_status_xpc_init();
 
-    // 3. Connect to Android's TelephonyLink over /dev/idroid-telephony.
+    // 3. Initialize native CallKit CXProvider module (com.apple.coretelephony).
+    idroid_callkit_init(idroid_telephony_send_frame);
+
+    // 4. Connect to Android's TelephonyLink over /dev/idroid-telephony.
     pthread_t tid;
     if (pthread_create(&tid, NULL, host_bridge_thread, NULL) != 0) {
       NSLog(@"idroid-telephonyd: failed to start host bridge thread");
