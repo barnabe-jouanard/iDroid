@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Entitlements for idroid-telephonyd (cellular status bar and CoreTelephony XPC):
+     - SystemStatus telephony domain observer + publisher for SpringBoard status bar updates.
+     - CoreTelephony / CommCenter Mach service hosting.
+     ikernel reads entitlements from the ad-hoc Mach-O signature. -->
+<plist version="1.0">
+<dict>
+  <key>platform-application</key>
+  <true/>
+  <key>com.apple.private.security.no-sandbox</key>
+  <true/>
+  <key>com.apple.systemstatus.domains</key>
+  <array>
+    <string>telephony</string>
+  </array>
+  <key>com.apple.systemstatus.publisher.domains</key>
+  <array>
+    <string>telephony</string>
+  </array>
+  <key>com.apple.CommCenter.fine-grained</key>
+  <array>
+    <string>spi</string>
+    <string>identity</string>
+    <string>sim-authentication</string>
+    <string>data-usage</string>
+    <string>public-cellular-plan</string>
+  </array>
+  <key>com.apple.coretelephony.Identity.get</key>
+  <true/>
+</dict>
+</plist>
