@@ -489,6 +489,7 @@ final class CellStatusMonitor implements TelephonyLink.FrameHandler {
             simJson.put("present", simPresent);
             simJson.put("ready", simReady);
             simJson.put("slot", 1);
+            simJson.put("voiceReady", inService);
             simJson.put("dataReady", dataAttached);
             simJson.put("carrierName", carrierName);
             simJson.put("operatorName", carrierName);

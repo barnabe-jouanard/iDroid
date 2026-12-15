@@ -63,7 +63,7 @@ public final class SettingsActivity extends Activity {
     private LinearLayout body;
     private ScrollView scroll;
     private TextView updateDetail, logsDetail, desktopDetail, macTouchDetail;
-    private TextView cellularStatusDetail;
+    private TextView dialerDetail, cellularStatusDetail;
     private boolean cellularPermGranted;
     private final BootDiagnostics diagnostics = new BootDiagnostics();
     private AlertDialog crashes;
@@ -127,12 +127,14 @@ public final class SettingsActivity extends Activity {
             } else if (page == Page.MAC_DESKTOP && !isFinishing() && !isDestroyed()) render();
         }
         if (lanDetail != null) lanDetail.setText(lanSummary());
+        if (dialerDetail != null) dialerDetail.setText(dialerSummary());
         if (cellularStatusDetail != null) {
-            boolean nowGranted = CellStatusMonitor.missingPermissions(this).length == 0;
+            boolean nowGranted = CallLink.missingCallPermissions(this).length == 0;
             cellularStatusDetail.setText(cellularStatusSummary());
             if (resumedOnce && nowGranted != cellularPermGranted) {
                 cellularPermGranted = nowGranted;
                 CellStatusMonitor.refresh();
+                CallLink.refresh();
             }
         }
         resumedOnce = true;
@@ -152,6 +154,11 @@ public final class SettingsActivity extends Activity {
         super.onActivityResult(request, result, data);
         InstallActivity.picked(this, request, result, data);
         AndroidFolder.picked(this, request, result, data);
+        if (request == CallLink.REQUEST_DIALER_ROLE) {
+            if (dialerDetail != null) dialerDetail.setText(dialerSummary());
+            CellStatusMonitor.refresh();
+            CallLink.refresh();
+        }
     }
 
     @Override
@@ -243,7 +250,7 @@ public final class SettingsActivity extends Activity {
     private void render() {
         body.removeAllViews();
         updateDetail = logsDetail = desktopDetail = macTouchDetail = null;
-        cellularStatusDetail = null;
+        dialerDetail = cellularStatusDetail = null;
         switch (page) {
             case MAIN: main(); break;
             case ABOUT: about(); break;
@@ -261,11 +268,12 @@ public final class SettingsActivity extends Activity {
         if (request == REQUEST_LAN && results.length > 0) {
             getSharedPreferences("panel", MODE_PRIVATE).edit().putBoolean("lanAsked", true).apply();
             if (lanDetail != null) lanDetail.setText(lanSummary());
-        } else if (request == CellStatusMonitor.REQUEST_PERMISSIONS && results.length > 0) {
+        } else if (request == CallLink.REQUEST_PERMISSIONS && results.length > 0) {
             getSharedPreferences("panel", MODE_PRIVATE).edit().putBoolean("cellularPermAsked", true).apply();
-            cellularPermGranted = CellStatusMonitor.missingPermissions(this).length == 0;
+            cellularPermGranted = CallLink.missingCallPermissions(this).length == 0;
             if (cellularStatusDetail != null) cellularStatusDetail.setText(cellularStatusSummary());
             CellStatusMonitor.refresh();
+            CallLink.refresh();
         } else if (request == MicLink.REQUEST) {
             boolean granted = results.length > 0 &&
                     results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -459,7 +467,10 @@ public final class SettingsActivity extends Activity {
                         button.post(this::render);
                     });
             if (CellStatusMonitor.isSupported(this)) {
-                cellularPermGranted = CellStatusMonitor.missingPermissions(this).length == 0;
+                dialerDetail = ui.row(guest, getString(R.string.settings_telephony_dialer),
+                        getString(dialerSummary()), R.string.settings_telephony_dialer_help,
+                        v -> manageDialerRole());
+                cellularPermGranted = CallLink.missingCallPermissions(this).length == 0;
                 cellularStatusDetail = ui.row(guest, getString(R.string.settings_cellular_status),
                         getString(cellularStatusSummary()), R.string.settings_cellular_status_help,
                         v -> manageCellularStatusPermissions());
@@ -1381,14 +1392,32 @@ public final class SettingsActivity extends Activity {
         }
     }
 
+    private int dialerSummary() {
+        return CallLink.isDefaultDialer(this)
+                ? R.string.settings_telephony_dialer_on
+                : R.string.settings_telephony_dialer_off;
+    }
+
+    private void manageDialerRole() {
+        if (CallLink.isDefaultDialer(this)) {
+            openSettingsAction(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
+            return;
+        }
+        try {
+            CallLink.requestDialerRole(this);
+        } catch (RuntimeException e) {
+            openSettingsAction(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
+        }
+    }
+
     private int cellularStatusSummary() {
-        return CellStatusMonitor.missingPermissions(this).length == 0
+        return CallLink.missingCallPermissions(this).length == 0
                 ? R.string.settings_cellular_status_ok
                 : R.string.settings_cellular_status_missing;
     }
 
     private void manageCellularStatusPermissions() {
-        String[] missing = CellStatusMonitor.missingPermissions(this);
+        String[] missing = CallLink.missingCallPermissions(this);
         if (missing.length > 0) {
             boolean rationale = false;
             for (String p : missing) {
@@ -1398,7 +1427,7 @@ public final class SettingsActivity extends Activity {
                 }
             }
             if (rationale || !getSharedPreferences("panel", MODE_PRIVATE).getBoolean("cellularPermAsked", false)) {
-                requestPermissions(missing, CellStatusMonitor.REQUEST_PERMISSIONS);
+                requestPermissions(missing, CallLink.REQUEST_PERMISSIONS);
                 return;
             }
         }

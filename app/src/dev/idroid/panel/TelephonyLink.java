@@ -29,8 +29,9 @@ import java.util.concurrent.Executors;
 
 /**
  * Shared Android <-> iOS telephony transport over <home>/telephony.sock (/dev/idroid-telephony).
- * Exchanges length-prefixed 'IDTL' frames (guest/telephony/protocol.h) for live cellular status
- * (CellStatusMonitor -> idroid-telephonyd -> SpringBoard Status Bar & Control Center).
+ * Multiplexes length-prefixed 'IDTL' frames (guest/telephony/protocol.h) across:
+ *   - 0x01xx: Cellular status (CellStatusMonitor -> SpringBoard Status Bar & Control Center)
+ *   - 0x03xx: Voice calls (CallLink / TelephonyInCallService <-> CallKit)
  */
 final class TelephonyLink {
     private static final String TAG = "iDroidTelephony";
@@ -43,6 +44,7 @@ final class TelephonyLink {
     static final int DOMAIN_MASK = 0xFF00;
     static final int DOMAIN_SESSION = 0x0000;
     static final int DOMAIN_STATUS = 0x0100;
+    static final int DOMAIN_CALL = 0x0300;
 
     // 0x00xx: Session
     static final int MSG_HELLO = 0x0001;
@@ -52,6 +54,21 @@ final class TelephonyLink {
     static final int MSG_SIM_STATE = 0x0101;
     static final int MSG_SIGNAL_STATE = 0x0102;
     static final int MSG_DATA_STATUS = 0x0103;
+
+    // 0x03xx: Voice calls (Bidirectional)
+    static final int MSG_CALL_SNAPSHOT = 0x0300;
+    static final int MSG_CALL_INCOMING = 0x0301;
+    static final int MSG_CALL_STATE = 0x0302;
+    static final int MSG_AUDIO_ENDPOINTS = 0x0303;
+    static final int MSG_CALL_DIAL = 0x0310;
+    static final int MSG_CALL_ANSWER = 0x0311;
+    static final int MSG_CALL_REJECT = 0x0312;
+    static final int MSG_CALL_END = 0x0313;
+    static final int MSG_CALL_HOLD = 0x0314;
+    static final int MSG_CALL_MUTE = 0x0315;
+    static final int MSG_CALL_DTMF = 0x0316;
+    static final int MSG_CALL_SET_AUDIO_ENDPOINT = 0x0317;
+    static final int MSG_CALL_SILENCE_RINGER = 0x0318;
 
     interface FrameHandler {
         /** Invoked on the socket reader thread when a frame for this domain arrives. */

@@ -76,6 +76,7 @@ final class Kernel {
         NetworkLink.start(c, home(c));
         AndroidFolder.start(c, Device.current(c));
         if (Device.current(c) == Device.PHONE) {
+            CallLink.start(c);
             TelephonyLink.start(c);
         } else {
             TelephonyLink.stop();
@@ -352,7 +353,10 @@ final class Kernel {
     static synchronized void switchTo(Context c, Device d) {
         BackgroundService.stop();
         if (!d.ios()) WifiLink.stop();
-        if (d != Device.PHONE) TelephonyLink.stop();
+        if (d != Device.PHONE) {
+            TelephonyLink.stop();
+            CallLink.stop();
+        }
         ExitReport.finish();
         killAll();
         stats = null;
@@ -580,6 +584,7 @@ final class Kernel {
         BackgroundService.stop();
         WifiLink.stop();
         TelephonyLink.stop();
+        CallLink.stop();
         ExitReport.finish();
         TorchLink.turnOff();
         killAll();

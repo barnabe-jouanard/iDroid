@@ -1,8 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="settings_cellular_status">Cellular status</string>
-    <string name="settings_cellular_status_ok">Permission granted · Signal, carrier, and network type active</string>
-    <string name="settings_cellular_status_missing">Tap to grant Phone permission for live signal bars and carrier</string>
-    <string name="settings_cellular_status_help">Grants Android Phone permission so iDroid can mirror your phone’s live signal strength, carrier name, and 5G/LTE indicator into iOS’s Status Bar and Control Center. Without it, iOS stays usable without live cellular status.</string>
+    <string name="telephony_channel_incoming">Incoming Calls</string>
+    <string name="telephony_channel_ongoing">Ongoing Calls</string>
+    <string name="telephony_unknown_caller">Unknown Caller</string>
+    <string name="telephony_incoming_call">Incoming call</string>
+    <string name="telephony_ongoing_call">Call in progress</string>
+    <string name="telephony_dialing">Calling…</string>
+    <string name="telephony_on_hold">On hold</string>
+    <string name="telephony_answer">Answer</string>
+    <string name="telephony_decline">Decline</string>
+    <string name="telephony_end_call">End Call</string>
+    <string name="telephony_mute">Mute</string>
+    <string name="telephony_speaker">Speaker</string>
+    <string name="telephony_fallback_subtitle">iOS is not running — Android fallback call controls</string>
+
+    <string name="settings_cellular_status">Cellular &amp; call access</string>
+    <string name="settings_cellular_status_ok">Permission granted · Signal, carrier, and calls ready</string>
+    <string name="settings_cellular_status_missing">Tap to grant Phone and Contacts permissions for status and calls</string>
+    <string name="settings_cellular_status_help">Grants Android Phone and Contacts permissions so iDroid can mirror your phone’s live signal, carrier, and native iOS cellular calls. Without them, iOS stays usable without live cellular status or calling.</string>
+
+    <string name="settings_telephony_dialer">Default Phone app</string>
+    <string name="settings_telephony_dialer_on">Active · Native iOS Phone &amp; call screen</string>
+    <string name="settings_telephony_dialer_off">Tap to set iDroid as default dialer for native iOS calls</string>
+    <string name="settings_telephony_dialer_help">Setting iDroid as Android’s default Phone app lets incoming and outgoing cellular calls appear directly in iOS’s native Phone and call screen without Android’s dialer covering iOS. If iOS is stopped, a minimal fallback screen handles calls safely.</string>
 </resources>

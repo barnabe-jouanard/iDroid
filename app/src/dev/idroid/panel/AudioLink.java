@@ -42,12 +42,23 @@ final class AudioLink {
     /** Conservative initial HAL output latency estimate until AudioTrack.getTimestamp locks in. */
     private static final int DEFAULT_HAL_MS = 25;
 
+    private static volatile boolean callMuted;
+
     private volatile boolean running = true;
     private boolean started;
     private File path;
     private volatile HostSocket socket;
     private Thread thread;
     private volatile int latencyMs;
+
+    /**
+     * Mutes guest speaker output while an Android cellular voice call is active/dialing so
+     * iOS media audio cannot bleed into the hardware voice path. Ringing stays unmuted so
+     * iOS plays its native ringtone.
+     */
+    static void setCallMuted(boolean muted) {
+        callMuted = muted;
+    }
 
     /**
      * Current end-to-end speaker output latency in milliseconds while audio is actively playing,
@@ -220,6 +231,21 @@ final class AudioLink {
                     int usable = total - (total % frame);
                     int rem = total - usable;
                     if (usable == 0) {
+                        carry = rem;
+                        continue;
+                    }
+                    if (callMuted) {
+                        if (trackActive) {
+                            track.pause();
+                            track.flush();
+                            track.stop();
+                            trackActive = false;
+                            latencyMs = 0;
+                            written = 0;
+                            played = 0;
+                            s.setSoTimeout(0);
+                        }
+                        if (rem > 0) System.arraycopy(buf, usable, buf, 0, rem);
                         carry = rem;
                         continue;
                     }

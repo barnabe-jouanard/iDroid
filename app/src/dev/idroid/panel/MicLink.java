@@ -24,10 +24,24 @@ final class MicLink {
     static final int REQUEST = 396;
     private static final String PCM = "mic-pcm.fifo";
     private static final String DEMAND = "mic-demand.fifo";
+    private static volatile boolean callActive;
+    private static volatile MicLink activeInstance;
+
     private final MainActivity panel;
     private volatile Thread worker;
     private final Object gate = new Object();
     private FileDescriptor wakeWriter;  // guarded by gate
+    private boolean lastFocused;
+
+    /**
+     * Releases guest AudioRecord capture while a real Android cellular voice call is active
+     * so Android's MODE_IN_CALL voice uplink never contends with guest microphone recording.
+     */
+    static void setCallActive(boolean active) {
+        callActive = active;
+        MicLink inst = activeInstance;
+        if (inst != null) inst.refreshFocus();
+    }
 
     static boolean optedIn(Context c) {
         return c.getSharedPreferences("panel", 0).getBoolean(KEY, false);
@@ -46,7 +60,10 @@ final class MicLink {
         a.getSharedPreferences("panel", 0).edit().putBoolean(KEY, on).apply();
     }
 
-    MicLink(MainActivity panel) { this.panel = panel; }
+    MicLink(MainActivity panel) {
+        this.panel = panel;
+        activeInstance = this;
+    }
 
     // 只有冷启动能增加输入设备。重连时只检查现有通道，不给运行中的系统补建。
     static void prepare(Context c, File home) {
@@ -105,7 +122,8 @@ final class MicLink {
 
     void focus(boolean focused) {
         synchronized (gate) {
-            if (!focused || !enabled(panel) || Device.current(panel) != Device.PHONE) {
+            lastFocused = focused;
+            if (!focused || callActive || !enabled(panel) || Device.current(panel) != Device.PHONE) {
                 Thread old = worker;
                 worker = null;
                 if (old != null) old.interrupt();
@@ -116,6 +134,12 @@ final class MicLink {
                 worker = new Thread(this::serve, "mic-link");
                 worker.start();
             }
+        }
+    }
+
+    private void refreshFocus() {
+        synchronized (gate) {
+            focus(lastFocused);
         }
     }
 

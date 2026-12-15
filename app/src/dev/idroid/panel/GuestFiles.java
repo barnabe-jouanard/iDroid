@@ -21,7 +21,7 @@ import java.util.zip.ZipFile;
  * This project's own files for iOS's side that the package carries as assets and puts into
  * the root at every boot, so that they are always of the package's build: the speaker's
  * driver (guest/audio, scripts/build-audio.sh), which scripts/install-audio.sh puts there
- * from a computer, the installer, DNS, location, and cellular status daemons, and the
+ * from a computer, the installer, DNS, location, and telephony daemons/shims, and the
  * optional camera provider.
  * The app also installs the managed preference for an 8-bit framebuffer.
  */
@@ -52,6 +52,7 @@ final class GuestFiles {
         copy(c, "assets/daemons/", new File(root, "usr/libexec"));
         if (device != Device.PHONE) {
             new File(root, "usr/libexec/idroid-telephonyd").delete();
+            new File(root, "usr/libexec/idroid-callservices-shim.dylib").delete();
         }
         daemonJobs(c, root);
         shallowFramebuffer(root);
