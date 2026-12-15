@@ -63,6 +63,8 @@ public final class SettingsActivity extends Activity {
     private LinearLayout body;
     private ScrollView scroll;
     private TextView updateDetail, logsDetail, desktopDetail, macTouchDetail;
+    private TextView cellularStatusDetail;
+    private boolean cellularPermGranted;
     private final BootDiagnostics diagnostics = new BootDiagnostics();
     private AlertDialog crashes;
     private static final int REQUEST_LAN = 37;
@@ -125,6 +127,14 @@ public final class SettingsActivity extends Activity {
             } else if (page == Page.MAC_DESKTOP && !isFinishing() && !isDestroyed()) render();
         }
         if (lanDetail != null) lanDetail.setText(lanSummary());
+        if (cellularStatusDetail != null) {
+            boolean nowGranted = CellStatusMonitor.missingPermissions(this).length == 0;
+            cellularStatusDetail.setText(cellularStatusSummary());
+            if (resumedOnce && nowGranted != cellularPermGranted) {
+                cellularPermGranted = nowGranted;
+                CellStatusMonitor.refresh();
+            }
+        }
         resumedOnce = true;
     }
 
@@ -233,6 +243,7 @@ public final class SettingsActivity extends Activity {
     private void render() {
         body.removeAllViews();
         updateDetail = logsDetail = desktopDetail = macTouchDetail = null;
+        cellularStatusDetail = null;
         switch (page) {
             case MAIN: main(); break;
             case ABOUT: about(); break;
@@ -250,6 +261,11 @@ public final class SettingsActivity extends Activity {
         if (request == REQUEST_LAN && results.length > 0) {
             getSharedPreferences("panel", MODE_PRIVATE).edit().putBoolean("lanAsked", true).apply();
             if (lanDetail != null) lanDetail.setText(lanSummary());
+        } else if (request == CellStatusMonitor.REQUEST_PERMISSIONS && results.length > 0) {
+            getSharedPreferences("panel", MODE_PRIVATE).edit().putBoolean("cellularPermAsked", true).apply();
+            cellularPermGranted = CellStatusMonitor.missingPermissions(this).length == 0;
+            if (cellularStatusDetail != null) cellularStatusDetail.setText(cellularStatusSummary());
+            CellStatusMonitor.refresh();
         } else if (request == MicLink.REQUEST) {
             boolean granted = results.length > 0 &&
                     results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -442,6 +458,12 @@ public final class SettingsActivity extends Activity {
                         MicLink.toggle(this, checked);
                         button.post(this::render);
                     });
+            if (CellStatusMonitor.isSupported(this)) {
+                cellularPermGranted = CellStatusMonitor.missingPermissions(this).length == 0;
+                cellularStatusDetail = ui.row(guest, getString(R.string.settings_cellular_status),
+                        getString(cellularStatusSummary()), R.string.settings_cellular_status_help,
+                        v -> manageCellularStatusPermissions());
+            }
         }
         g = group(null);
         ui.switchRow(g, getString(R.string.settings_performance),
@@ -1351,6 +1373,35 @@ public final class SettingsActivity extends Activity {
             return;
         }
         // Users can revoke access here, or enable it after Android stops prompting.
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", getPackageName(), null)));
+        } catch (ActivityNotFoundException e) {
+            openSettingsAction(Settings.ACTION_SETTINGS);
+        }
+    }
+
+    private int cellularStatusSummary() {
+        return CellStatusMonitor.missingPermissions(this).length == 0
+                ? R.string.settings_cellular_status_ok
+                : R.string.settings_cellular_status_missing;
+    }
+
+    private void manageCellularStatusPermissions() {
+        String[] missing = CellStatusMonitor.missingPermissions(this);
+        if (missing.length > 0) {
+            boolean rationale = false;
+            for (String p : missing) {
+                if (shouldShowRequestPermissionRationale(p)) {
+                    rationale = true;
+                    break;
+                }
+            }
+            if (rationale || !getSharedPreferences("panel", MODE_PRIVATE).getBoolean("cellularPermAsked", false)) {
+                requestPermissions(missing, CellStatusMonitor.REQUEST_PERMISSIONS);
+                return;
+            }
+        }
         try {
             startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     android.net.Uri.fromParts("package", getPackageName(), null)));
