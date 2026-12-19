@@ -23,7 +23,8 @@ import java.util.zip.ZipFile;
  * This project's own files for iOS's side that the package carries as assets and puts into
  * the root at every boot, so that they are always of the package's build: the speaker's
  * driver (guest/audio, scripts/build-audio.sh), which scripts/install-audio.sh puts there
- * from a computer, the installer and DNS daemons, and the optional camera provider.
+ * from a computer, the installer, DNS, location, and cellular status daemons, and the
+ * optional camera provider.
  * The app also installs the managed preference for an 8-bit framebuffer.
  */
 final class GuestFiles {
@@ -68,6 +69,9 @@ final class GuestFiles {
         copyCached(c, "assets/daemons/", new File(root, "usr/libexec"));
         copyCached(c, "assets/gamepad/", new File(root, "System/Library/HIDPlugins/ServiceFilters"));
         appCryptex(c, root, device);
+        if (device == Device.PHONE) {
+            copyCached(c, "assets/daemons-phone/", new File(root, "usr/libexec"));
+        }
         // With the launch daemons of the bootstrap's packages where that setting is on: a
         // boot without it (off, or a safe boot) runs none of them.
         daemonJobs(c, root, enableSileo && SileoBootstrap.isInstalled(root),

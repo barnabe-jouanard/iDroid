@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_cellular_status">Cellular status</string>
+    <string name="settings_cellular_status_ok">Permission granted · Signal, carrier, and network type active</string>
+    <string name="settings_cellular_status_missing">Tap to grant Phone permission for live signal bars and carrier</string>
+    <string name="settings_cellular_status_help">Grants Android Phone permission so iDroid can mirror your phone’s live signal strength, carrier name, network type, and mobile data state into iOS’s Status Bar and Control Center. Phone numbers and SIM serial numbers are never shared. Without permission, iOS stays usable without live cellular status.</string>
+</resources>

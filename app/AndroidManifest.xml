@@ -37,6 +37,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <!-- Live cellular status (signal bars, carrier name, 5G/LTE) for iOS's Status Bar. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
