@@ -939,6 +939,11 @@ Sys do_open(ThreadHost* th, int64_t dirfd, uint64_t p, int dflags, int mode) {
     return host(bluetooth::open_endpoint(commands, lflags));
   }
   if (!strcmp(host_path, "/dev/idroid-camera-encoder")) return open_camera(lflags, 8);
+  if (!strcmp(host_path, "/dev/idroid-telephony")) {
+    bool allowed = identity::phone() && !strcmp(g_exe_path, "/usr/libexec/idroid-telephonyd");
+    if (!allowed || (lflags & O_ACCMODE) != O_RDWR) return Sys::fail(d::EACCES_);
+    return open_bridge(lflags | O_CLOEXEC, "telephony.sock", 0);
+  }
   if (!strcmp(host_path, "/dev/idroid-camera-stream")) return open_camera(lflags, 5);
   if (!strcmp(host_path, "/dev/idroid-camera-front-stream")) return open_camera(lflags, 7);
   if (!strcmp(host_path, "/dev/idroid-camera-ultrawide-stream")) return open_camera(lflags, 6);

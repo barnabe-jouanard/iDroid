@@ -19,7 +19,7 @@ import (
 
 // Bump whenever the pruning rules change so existing roots automatically re-prune from
 // launchd.plist.orig on the next `fwprep data`.
-const launchdPruneVersion = "p1-2-v34\n"
+const launchdPruneVersion = "p1-2-v35\n"
 
 // Daemons backed by the App cryptex (141-08824-252.dmg). When a root lacks
 // private/preboot/Cryptexes/App (e.g. an older root booting offline before backfill, or a
@@ -494,6 +494,7 @@ var launchdCoreKeepLabels = map[string]bool{
 	"com.apple.seld":                           true,
 	"com.apple.aonsensed":                      true,
 	"dev.idroid.installd":                      true,
+	"dev.idroid.telephonyd":                    true,
 }
 
 const launchdCacheSumFile = ".launchd.sha256"
@@ -802,6 +803,7 @@ func pruneLaunchdDocWith(doc map[string]any, watch, appCryptex bool) {
 const installerJobKey = "/System/Library/LaunchDaemons/dev.idroid.installd.plist"
 const dnsJobKey = "/System/Library/LaunchDaemons/dev.idroid.dns.plist"
 const locationJobKey = "/System/Library/LaunchDaemons/dev.idroid.location.plist"
+const telephonyJobKey = "/System/Library/LaunchDaemons/dev.idroid.telephonyd.plist"
 const mdnsJobKey = "/System/Library/LaunchDaemons/com.apple.mDNSResponder.plist"
 
 func installerJob() map[string]any {
@@ -826,18 +828,34 @@ func locationJob() map[string]any {
 	}
 }
 
-// Bump whenever installerJob, locationJob, or the DNS job definition changes.
-const ownJobsStampVersion = "own-v1"
+func telephonyJob() map[string]any {
+	return map[string]any{
+		"Label":            "dev.idroid.telephonyd",
+		"ProgramArguments": []any{"/usr/libexec/idroid-telephonyd"},
+		"UserName":         "mobile",
+		"RunAtLoad":        true,
+		"KeepAlive":        map[string]any{"SuccessfulExit": false},
+		"ProcessType":      "Interactive",
+		"MachServices": map[string]any{
+			"com.apple.commcenter.coretelephony.xpc": true,
+			"com.apple.commcenter.xpc":               true,
+		},
+	}
+}
+
+// Bump whenever installerJob, locationJob, telephonyJob, or the DNS job definition changes.
+const ownJobsStampVersion = "own-v2"
 
 func ownJobsStamp(root string, st os.FileInfo) string {
 	_, dnsErr := os.Stat(filepath.Join(root, "usr/libexec/idroid-dns"))
 	_, locErr := os.Stat(filepath.Join(root, "usr/libexec/idroid-location"))
+	_, telErr := os.Stat(filepath.Join(root, "usr/libexec/idroid-telephonyd"))
 	var ino uint64
 	if sys, ok := st.Sys().(*syscall.Stat_t); ok {
 		ino = sys.Ino
 	}
-	return fmt.Sprintf("%s dns=%t loc=%t size=%d mtime=%d ino=%d\n",
-		ownJobsStampVersion, dnsErr == nil, locErr == nil, st.Size(), st.ModTime().UnixNano(), ino)
+	return fmt.Sprintf("%s dns=%t loc=%t tel=%t size=%d mtime=%d ino=%d\n",
+		ownJobsStampVersion, dnsErr == nil, locErr == nil, telErr == nil, st.Size(), st.ModTime().UnixNano(), ino)
 }
 
 // ensureOwnJobs puts iDroid's daemons into /System/Library/xpc/launchd.plist where they are
@@ -930,6 +948,18 @@ func ownJobs(root string, lds map[string]any) bool {
 		lds[locationJobKey] = job
 	} else if os.IsNotExist(err) && lds[locationJobKey] != nil {
 		delete(lds, locationJobKey)
+		changed = true
+	}
+	// The cellular status daemon (guest/telephony): serves CoreTelephony and CommCenter
+	// status XPC for SpringBoard's Status Bar and Control Center instead of Apple's
+	// baseband CommCenter.
+	_, err = os.Stat(filepath.Join(root, "usr/libexec/idroid-telephonyd"))
+	if err == nil {
+		job := telephonyJob()
+		changed = changed || !reflect.DeepEqual(lds[telephonyJobKey], job)
+		lds[telephonyJobKey] = job
+	} else if os.IsNotExist(err) && lds[telephonyJobKey] != nil {
+		delete(lds, telephonyJobKey)
 		changed = true
 	}
 	return changed
